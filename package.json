@@ -1,0 +1,15 @@
+{
+  "name": "smart-task-management",
+  "version": "1.0.0",
+  "description": "A full-stack task management application",
+  "scripts": {
+    "client": "npm run dev --prefix client",
+    "server": "npm run dev --prefix server",
+    "dev": "concurrently \"npm run server\" \"npm run client\"",
+    "install-all": "npm install && npm install --prefix client && npm install --prefix server",
+    "build": "npm run build --prefix client && npm run build --prefix server"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.4"
+  }
+}
