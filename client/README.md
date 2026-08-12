@@ -30,3 +30,40 @@ If you are developing a production application, we recommend enabling type-aware
 ```
 
 See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+
+## Development Workflow
+
+This project follows a feature-based Git workflow:
+
+```text
+feature/* → developer → main
+```
+
+### Branch Strategy
+
+* `feature/project-setup` — initial project setup
+* `feature/backend-foundation` — backend foundation
+* `feature/frontend-foundation` — frontend foundation
+* `feature/authentication` — user authentication
+* `feature/task-management` — task management functionality
+* `feature/ai-assistant` — AI-powered task assistant
+* `developer` — integration and testing branch
+* `main` — stable production branch
+
+### Development Process
+
+1. Create a feature branch from `developer`.
+2. Implement and test the feature.
+3. Commit changes with a meaningful commit message.
+4. Push the feature branch to GitHub.
+5. Create a pull request from the feature branch to `developer`.
+6. Review and merge the pull request.
+7. After integration testing, merge `developer` into `main`.
+
+### Environment Variables
+
+The backend requires the appropriate environment variables for database, authentication, and AI services. Store secrets in `.env` files and never commit actual credentials to GitHub.
+
+### Build Verification
+
+Before merging changes, verify that both the frontend and backend builds complete successfully.
