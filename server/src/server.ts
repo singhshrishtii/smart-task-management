@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import connectDB from './config/database';
 import authRoutes from './routes/authRoutes';
 import taskRoutes from './routes/taskRoutes';
+import assistantRoutes from './routes/assistantRoutes';
 
 dotenv.config();
 
@@ -31,6 +32,7 @@ app.get('/api/health', (req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/tasks', taskRoutes);
+app.use('/api/assistant', assistantRoutes);
 
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
