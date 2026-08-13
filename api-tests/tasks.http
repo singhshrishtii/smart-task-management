@@ -1,0 +1,44 @@
+@baseUrl = http://localhost:5000/api
+@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI2YTdkNWRjZTI2OWVmNzExNDBjMTUxYjgiLCJlbWFpbCI6InRlc3RAZXhhbXBsZS5jb20iLCJpYXQiOjE3ODY2MDExNzksImV4cCI6MTc4NzIwNTk3OX0.h-jdbollbOvO8fDDCKN9q3-51lVoD-D4POg8gme4BMg
+
+### Get All Tasks
+GET {{baseUrl}}/tasks
+Authorization: Bearer {{token}}
+
+
+### Create Task
+POST {{baseUrl}}/tasks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Test Task",
+  "description": "Testing task creation API",
+  "priority": "high"
+}
+
+
+### Get Task By ID
+# Pehle Create Task ke response se _id copy karke yahan paste karo
+@taskId = 6a7d727a269ef71140c151ba
+
+
+GET {{baseUrl}}/tasks/{{taskId}}
+Authorization: Bearer {{token}}
+
+
+### Update Task
+PUT {{baseUrl}}/tasks/{{taskId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Updated Test Task",
+  "description": "Testing task update API",
+  "priority": "medium"
+}
+
+
+### Delete Task
+DELETE {{baseUrl}}/tasks/{{taskId}}
+Authorization: Bearer {{token}}
