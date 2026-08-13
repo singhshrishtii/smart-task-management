@@ -1,6 +1,7 @@
 import https from 'https';
 
-const AI_MODEL = process.env.AI_MODEL || 'gemini-2.5-flash';
+const AI_MODEL = process.env.AI_MODEL || 'gemini-3.6-flash';
+console.log('AI MODEL:', AI_MODEL);
 
 interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
@@ -37,7 +38,10 @@ export const callAI = async (
     contents,
     generationConfig: {
       temperature: 0.4,
-      maxOutputTokens: 300,
+      // Thinking models spend part of this budget on internal reasoning
+      // tokens before the final answer, so give enough headroom to avoid
+      // truncating the actual response.
+      maxOutputTokens: 1024,
     },
   });
 
@@ -72,10 +76,18 @@ export const callAI = async (
               );
             }
 
-            const answer =
-              parsed?.candidates?.[0]?.content?.parts
-                ?.map((part: any) => part.text)
-                .join(' ');
+            const candidate = parsed?.candidates?.[0];
+            const parts = candidate?.content?.parts ?? [];
+
+            // Only keep the model's actual answer text. Thinking models can
+            // return separate "thought" parts (internal reasoning/scratchpad)
+            // in the same parts array — those must never be shown to the
+            // user, so filter them out before joining.
+            const answer = parts
+              .filter((part: any) => !part.thought && typeof part.text === 'string')
+              .map((part: any) => part.text)
+              .join(' ')
+              .trim();
 
             if (!answer) {
               return reject(
@@ -83,7 +95,13 @@ export const callAI = async (
               );
             }
 
-            resolve(answer.trim());
+            if (candidate?.finishReason === 'MAX_TOKENS') {
+              console.warn(
+                'Gemini response was truncated due to maxOutputTokens limit.'
+              );
+            }
+
+            resolve(answer);
           } catch (error) {
             reject(error);
           }

@@ -29,10 +29,38 @@ const buildTaskListSummary = (tasks: any[]) => {
 const parseAssistantIntent = async (message: string, userId: string) => {
   const normalized = message.toLowerCase();
 
+  // NOTE: order matters here. "summariseDay" and "listByStatus" (completed)
+  // must be checked BEFORE the generic "complete/done/finish" check below,
+  // otherwise "show me completed tasks" gets misread as "mark task done".
+  if (
+    normalized.includes('summarise my day') ||
+    normalized.includes('summarize my day') ||
+    normalized.includes('summary of my day') ||
+    normalized.includes('show me summary') ||
+    normalized.includes('show my summary')
+  ) {
+    return 'summariseDay';
+  }
+
+  if (
+    normalized.includes('show') &&
+    (normalized.includes('pending') ||
+      normalized.includes('in-progress') ||
+      normalized.includes('in progress') ||
+      normalized.includes('completed'))
+  ) {
+    return 'listByStatus';
+  }
+
   if (normalized.includes('create') || normalized.includes('add')) {
     return 'create';
   }
-  if (normalized.includes('complete') || normalized.includes('completed') || normalized.includes('done') || normalized.includes('finish')) {
+  if (
+    normalized.includes('complete') ||
+    normalized.includes('completed') ||
+    normalized.includes('done') ||
+    normalized.includes('finish')
+  ) {
     return 'updateStatus';
   }
   if (normalized.includes('delete') || normalized.includes('remove')) {
@@ -41,7 +69,11 @@ const parseAssistantIntent = async (message: string, userId: string) => {
   if (normalized.includes('overdue') || normalized.includes('due')) {
     return 'listOverdue';
   }
-  if (normalized.includes('pending') || normalized.includes('in-progress') || normalized.includes('completed')) {
+  if (
+    normalized.includes('pending') ||
+    normalized.includes('in-progress') ||
+    normalized.includes('completed')
+  ) {
     return 'listByStatus';
   }
   if (normalized.includes('today') || normalized.includes("today's")) {
@@ -55,26 +87,151 @@ const parseAssistantIntent = async (message: string, userId: string) => {
 };
 
 const extractDates = (text: string) => {
+  const normalized = text.toLowerCase();
+  const now = new Date();
+
+  // Explicit ISO date: YYYY-MM-DD
   const isoDatePattern = /\b(\d{4}-\d{2}-\d{2})\b/;
-  const match = text.match(isoDatePattern);
-  if (match) {
-    return match[1];
+  const isoMatch = text.match(isoDatePattern);
+
+  if (isoMatch) {
+    return isoMatch[1];
   }
+
+  // Today
+  if (normalized.includes('today')) {
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+
+    return `${year}-${month}-${day}`;
+  }
+
+  // Tomorrow
+  if (normalized.includes('tomorrow')) {
+    const tomorrow = new Date(now);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+
+    const year = tomorrow.getFullYear();
+    const month = String(tomorrow.getMonth() + 1).padStart(2, '0');
+    const day = String(tomorrow.getDate()).padStart(2, '0');
+
+    return `${year}-${month}-${day}`;
+  }
+
   return undefined;
 };
 
 const parseTaskStatus = (text: string) => {
-  if (text.includes('pending')) return 'pending';
-  if (text.includes('in-progress') || text.includes('in progress')) return 'in-progress';
-  if (text.includes('completed') || text.includes('complete') || text.includes('done') || text.includes('finished')) return 'completed';
+  const normalized = text.toLowerCase();
+
+  if (normalized.includes('pending')) return 'pending';
+  if (
+    normalized.includes('in-progress') ||
+    normalized.includes('in progress')
+  ) {
+    return 'in-progress';
+  }
+
+  if (
+    normalized.includes('completed') ||
+    normalized.includes('complete') ||
+    normalized.includes('done') ||
+    normalized.includes('finished')
+  ) {
+    return 'completed';
+  }
+
   return undefined;
 };
 
 const parsePriority = (text: string) => {
-  if (text.includes('high')) return 'high';
-  if (text.includes('medium')) return 'medium';
-  if (text.includes('low')) return 'low';
+  const normalized = text.toLowerCase();
+
+  if (normalized.includes('high priority') || normalized.includes('high')) {
+    return 'high';
+  }
+
+  if (
+    normalized.includes('medium priority') ||
+    normalized.includes('medium')
+  ) {
+    return 'medium';
+  }
+
+  if (normalized.includes('low priority') || normalized.includes('low')) {
+    return 'low';
+  }
+
   return undefined;
+};
+
+const extractTaskTitle = (message: string) => {
+  let title = message.trim();
+
+  // Remove command words
+  title = title.replace(
+    /\b(create|add|make|new)\b/gi,
+    ' '
+  );
+
+  title = title.replace(
+    /\b(a|an|the|task|to|please)\b/gi,
+    ' '
+  );
+
+  // Remove date-related words
+  title = title.replace(
+    /\b(today|tomorrow|this day|due|by)\b/gi,
+    ' '
+  );
+
+  // Remove priority/status words
+  title = title.replace(
+    /\b(high|medium|low|priority|pending|in-progress|in progress|completed|complete|done|finished)\b/gi,
+    ' '
+  );
+
+  // Clean common conversational phrases
+  title = title.replace(
+    /\b(so that i have|so i have|i have|i need|that i have)\b/gi,
+    ' '
+  );
+
+  // Remove filler words
+  title = title.replace(
+    /\b(for|with)\b/gi,
+    ' '
+  );
+
+  // Clean extra spaces and punctuation
+  title = title
+    .replace(/[.,!?]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!title) {
+    return 'New task from assistant';
+  }
+
+  // Capitalize first letter
+  return title.charAt(0).toUpperCase() + title.slice(1);
+};
+
+const extractTaskDescription = (message: string) => {
+  let description = message.trim();
+
+  description = description.replace(
+    /\b(create|add|make|new)\b/gi,
+    ' '
+  );
+
+  description = description.replace(
+    /\s+/g,
+    ' '
+  ).trim();
+
+  return description;
 };
 
 export const handleAssistant = async (
@@ -103,12 +260,12 @@ export const handleAssistant = async (
       const priority = parsePriority(message) || 'medium';
       const dueDate = extractDates(message);
 
-      const title = message.replace(/create|add|task|to|for|tomorrow|today|this|by|due|with|high|medium|low|pending|in-progress|completed/gi, ' ').trim();
-      const titleValue = title || 'New task from assistant';
+      const titleValue = extractTaskTitle(message);
+      const description = extractTaskDescription(message);
 
       const task = await Task.create({
         title: titleValue,
-        description: message,
+        description,
         status,
         priority,
         dueDate: dueDate ? new Date(dueDate) : undefined,
@@ -151,6 +308,47 @@ export const handleAssistant = async (
         status: { $ne: 'completed' },
       }).sort({ dueDate: 1 });
       assistantText = `Here are your overdue tasks:\n${buildTaskListSummary(tasks)}`;
+    } else if (intent === 'summariseDay') {
+      const start = new Date();
+      start.setHours(0, 0, 0, 0);
+
+      const end = new Date();
+      end.setHours(23, 59, 59, 999);
+
+      const tasks = await Task.find({
+        user: userId,
+        createdAt: { $gte: start, $lte: end },
+      }).sort({ createdAt: 1 });
+
+      if (tasks.length === 0) {
+        assistantText = "You don't have any tasks created today.";
+      } else {
+        const taskData = tasks.map((task) => ({
+          title: task.title,
+          status: task.status,
+          priority: task.priority,
+          dueDate: task.dueDate
+            ? new Date(task.dueDate).toLocaleDateString()
+            : 'No due date',
+        }));
+
+        const summaryMessages: Array<{
+          role: 'system' | 'user';
+          content: string;
+        }> = [
+          {
+            role: 'system',
+            content:
+              'You are a helpful task management assistant. Summarise the user’s day based only on the tasks provided. Mention completed, pending, and in-progress tasks, and highlight high-priority tasks. Keep the response concise and useful.',
+          },
+          {
+            role: 'user',
+            content: `Here are my tasks for today:\n${JSON.stringify(taskData, null, 2)}`,
+          },
+        ];
+
+        assistantText = await callAI(summaryMessages);
+      }
     } else if (intent === 'listToday') {
       const start = new Date();
       start.setHours(0, 0, 0, 0);
