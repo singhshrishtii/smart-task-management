@@ -1,64 +1,117 @@
 import https from 'https';
-import { URL } from 'url';
 
-const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
-const AI_MODEL = process.env.AI_MODEL || 'gpt-3.5-turbo';
+const AI_MODEL = process.env.AI_MODEL || 'gemini-3.6-flash';
+console.log('AI MODEL:', AI_MODEL);
 
 interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
   content: string;
 }
 
-export const callAI = async (messages: ChatMessage[]): Promise<string> => {
-  if (!OPENAI_API_KEY) {
-    throw new Error('AI provider not configured. Set OPENAI_API_KEY.');
+export const callAI = async (
+  messages: ChatMessage[]
+): Promise<string> => {
+  const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+
+  if (!GEMINI_API_KEY) {
+    throw new Error('AI provider not configured. Set GEMINI_API_KEY.');
   }
 
-  const url = new URL('https://api.openai.com/v1/chat/completions');
+  const systemInstruction = messages
+    .filter((message) => message.role === 'system')
+    .map((message) => message.content)
+    .join('\n');
+
+  const contents = messages
+    .filter((message) => message.role !== 'system')
+    .map((message) => ({
+      role: message.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: message.content }],
+    }));
+
   const body = JSON.stringify({
-    model: AI_MODEL,
-    messages,
-    temperature: 0.4,
-    max_tokens: 300,
+    ...(systemInstruction && {
+      systemInstruction: {
+        parts: [{ text: systemInstruction }],
+      },
+    }),
+    contents,
+    generationConfig: {
+      temperature: 0.4,
+      // Thinking models spend part of this budget on internal reasoning
+      // tokens before the final answer, so give enough headroom to avoid
+      // truncating the actual response.
+      maxOutputTokens: 1024,
+    },
   });
 
-  const options = {
-    method: 'POST',
-    hostname: url.hostname,
-    path: url.pathname,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${OPENAI_API_KEY}`,
-      'Content-Length': Buffer.byteLength(body),
-    },
-  };
-
   return new Promise((resolve, reject) => {
-    const req = https.request(options, (res) => {
-      let data = '';
+    const request = https.request(
+      {
+        method: 'POST',
+        hostname: 'generativelanguage.googleapis.com',
+        path: `/v1beta/models/${AI_MODEL}:generateContent?key=${GEMINI_API_KEY}`,
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(body),
+        },
+      },
+      (response) => {
+        let data = '';
 
-      res.on('data', (chunk) => {
-        data += chunk;
-      });
+        response.on('data', (chunk) => {
+          data += chunk;
+        });
 
-      res.on('end', () => {
-        try {
-          const parsed = JSON.parse(data);
-          const answer = parsed?.choices?.[0]?.message?.content;
+        response.on('end', () => {
+          try {
+            const parsed = JSON.parse(data);
 
-          if (!answer) {
-            return reject(new Error('AI returned an empty response.'));
+            if (parsed?.error) {
+              return reject(
+                new Error(
+                  parsed.error.message ||
+                    'Gemini API request failed'
+                )
+              );
+            }
+
+            const candidate = parsed?.candidates?.[0];
+            const parts = candidate?.content?.parts ?? [];
+
+            // Only keep the model's actual answer text. Thinking models can
+            // return separate "thought" parts (internal reasoning/scratchpad)
+            // in the same parts array — those must never be shown to the
+            // user, so filter them out before joining.
+            const answer = parts
+              .filter((part: any) => !part.thought && typeof part.text === 'string')
+              .map((part: any) => part.text)
+              .join(' ')
+              .trim();
+
+            if (!answer) {
+              return reject(
+                new Error('Gemini returned an empty response.')
+              );
+            }
+
+            if (candidate?.finishReason === 'MAX_TOKENS') {
+              console.warn(
+                'Gemini response was truncated due to maxOutputTokens limit.'
+              );
+            }
+
+            resolve(answer);
+          } catch (error) {
+            reject(error);
           }
+        });
+      }
+    );
 
-          resolve(answer.trim());
-        } catch (error) {
-          reject(error);
-        }
-      });
-    });
+    request.on('error', (error) => reject(error));
 
-    req.on('error', (error) => reject(error));
-    req.write(body);
-    req.end();
+    request.write(body);
+    request.end();
   });
 };
