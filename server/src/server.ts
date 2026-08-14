@@ -2,6 +2,8 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import connectDB from './config/database';
+import path from 'path';
+import fs from 'fs';
 import authRoutes from './routes/authRoutes';
 import taskRoutes from './routes/taskRoutes';
 import assistantRoutes from './routes/assistantRoutes';
@@ -39,6 +41,16 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/tasks', taskRoutes);
 app.use('/api/assistant', assistantRoutes);
+
+{
+  const staticPath = path.join(__dirname, '../../client/dist');
+  if (fs.existsSync(staticPath)) {
+    app.use(express.static(staticPath));
+    app.use((req, res) => {
+      res.sendFile(path.join(staticPath, 'index.html'));
+    });
+  }
+}
 
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
