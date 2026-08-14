@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import './App.css';
+import { api } from './services/api';
 
 type TaskStatus = 'pending' | 'in-progress' | 'completed';
 type TaskPriority = 'low' | 'medium' | 'high';
@@ -36,7 +37,7 @@ interface AssistantMessage {
   text: string;
 }
 
-const apiBase = 'http://localhost:5000/api';
+const apiBase = import.meta.env.VITE_API_URL || '/api';
 
 function App() {
   const [isLogin, setIsLogin] = useState(true);
