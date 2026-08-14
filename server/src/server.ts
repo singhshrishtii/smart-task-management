@@ -22,7 +22,9 @@ app.use(
       'http://localhost:5175',
       'http://localhost:5176',
       'http://localhost:5177',
+      'https://smart-task-frontend-4kfe.onrender.com',
     ],
+    credentials: true,
   })
 );
 
