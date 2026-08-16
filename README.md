@@ -1,6 +1,7 @@
 # Smart Task Management System
 
 A full-stack MERN-based task management application with JWT authentication and an AI-powered task assistant. The application allows users to securely manage tasks, track their progress, and interact with an AI assistant for task-related actions and daily summaries.
+#video link- https://drive.google.com/file/d/1y_lCvsGyROFbtw5GZPkuhYMX2-BoCqdh/view?usp=sharing
 
 ## Features
 
